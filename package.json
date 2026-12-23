@@ -73,7 +73,7 @@
   },
   "overrides": {
     "ajv": ">=8.18.0",
-    "hono": ">=4.13.16",
+    "hono": ">=4.13.26",
     "@hono/node-server": ">=2.1.6",
     "body-parser": ">=2.4.0",
     "fast-uri": ">=4.2.3",
