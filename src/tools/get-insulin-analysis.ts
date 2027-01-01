@@ -68,11 +68,11 @@ function generateAnalysisAndRecommendations(data: InsulinAnalysis): {
     analysis.push(`Bolus/Basal ratio is ${ratio}.`);
 
     if (data.bolusPercentage > 60) {
-      recommendations.push('Consider reviewing basal rates - bolus percentage is higher than typical (50-60%).');
+      recommendations.push('Consider reviewing basal rates - bolus percentage is higher than typical (40-60%).');
     } else if (data.basalPercentage > 60) {
       recommendations.push('Basal insulin percentage is high. Verify basal rates are not causing lows or reducing meal coverage.');
     } else {
-      analysis.push('This is within the typical 50/50 to 60/40 range.');
+      analysis.push('This is within the typical 40/60 to 60/40 range.');
     }
   }
 

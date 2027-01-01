@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { diabetesMClient } from '../api/client.js';
 import { GetGlucoseStatisticsInputSchema } from '../types/tools.js';
 import type { GlucoseStatistics, GlucoseDistribution } from '../types/api.js';
+import { MAX_BELOW_RANGE_PERCENT, toDistributionPercentages } from './glucose-distribution.js';
 
 export const getGlucoseStatisticsToolDefinition = {
   name: 'get_glucose_statistics',
@@ -66,12 +67,9 @@ function generateAnalysis(stats: GlucoseStatistics): string {
   const parts: string[] = [];
 
   // HbA1c assessment
-  if (stats.estimatedHbA1c < 5.7) {
-    parts.push(`Estimated HbA1c of ${stats.estimatedHbA1c.toFixed(1)}% is in the normal range.`);
-  } else if (stats.estimatedHbA1c < 6.5) {
-    parts.push(`Estimated HbA1c of ${stats.estimatedHbA1c.toFixed(1)}% indicates prediabetes range.`);
-  } else if (stats.estimatedHbA1c < 7.0) {
-    parts.push(`Estimated HbA1c of ${stats.estimatedHbA1c.toFixed(1)}% is at target for most diabetics.`);
+  // (diagnostic ranges such as "prediabetes" do not apply to diagnosed diabetes)
+  if (stats.estimatedHbA1c < 7.0) {
+    parts.push(`Estimated HbA1c of ${stats.estimatedHbA1c.toFixed(1)}% is within the general target of <7% for most adults with diabetes.`);
   } else {
     parts.push(`Estimated HbA1c of ${stats.estimatedHbA1c.toFixed(1)}% is above target. Consider discussing with your healthcare provider.`);
   }
@@ -93,9 +91,10 @@ function generateAnalysis(stats: GlucoseStatistics): string {
   }
 
   // Hypoglycemia warning
-  const hypoPercentage = stats.distribution.hypo + stats.distribution.low;
-  if (hypoPercentage > 4) {
-    parts.push(`⚠️ Low glucose readings (${hypoPercentage.toFixed(1)}%) exceed the recommended <4%. Risk of hypoglycemia.`);
+  const { hypo, low } = toDistributionPercentages(stats.distribution);
+  const belowRange = hypo + low;
+  if (belowRange > MAX_BELOW_RANGE_PERCENT) {
+    parts.push(`⚠️ Low glucose readings (${belowRange.toFixed(1)}%) exceed the recommended <${MAX_BELOW_RANGE_PERCENT}%. Risk of hypoglycemia.`);
   }
 
   return parts.join(' ');
@@ -121,21 +120,17 @@ export async function executeGetGlucoseStatistics(
   }
 
   const stats = response.data;
-  const total = stats.distribution.hypo + stats.distribution.low +
-    stats.distribution.normal + stats.distribution.high + stats.distribution.hyper;
-
-  // Calculate percentages
-  const toPercentage = (value: number) =>
-    total > 0 ? `${((value / total) * 100).toFixed(1)}%` : '0%';
+  const percentages = toDistributionPercentages(stats.distribution);
+  const format = (value: number) => `${value.toFixed(1)}%`;
 
   return {
     distribution: stats.distribution,
     distributionPercentages: {
-      hypo: toPercentage(stats.distribution.hypo),
-      low: toPercentage(stats.distribution.low),
-      normal: toPercentage(stats.distribution.normal),
-      high: toPercentage(stats.distribution.high),
-      hyper: toPercentage(stats.distribution.hyper)
+      hypo: format(percentages.hypo),
+      low: format(percentages.low),
+      normal: format(percentages.normal),
+      high: format(percentages.high),
+      hyper: format(percentages.hyper)
     },
     average: stats.average,
     min: stats.min,
