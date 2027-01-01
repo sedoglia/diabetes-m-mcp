@@ -199,6 +199,8 @@ export async function initializeServer(): Promise<void> {
       } else {
         console.error('[Server] Stored credentials invalid - use setup_credentials to reconfigure');
       }
+    } else {
+      console.error('[Server] Stored credentials cannot be read - use setup_credentials to reconfigure');
     }
   } else {
     console.error('[Server] No credentials configured');

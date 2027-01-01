@@ -50,16 +50,20 @@ class AuthManager {
       let creds: { email: string; password: string } | null;
 
       if (email && password) {
+        // Not stored here: setup_credentials does it. Rewriting the file on every
+        // login put it at risk each time the server started.
         creds = { email, password };
-        // Store for future use
-        await credentialsManager.storeCredentials(email, password);
       } else {
         creds = await credentialsManager.getCredentials();
       }
 
       if (!creds) {
         auditLogger.logOperation('login', undefined, false, timer(), undefined, ERROR_CODES.AUTHENTICATION_FAILED);
-        throw new Error('No credentials available. Please provide email and password.');
+        throw new Error(
+          credentialsManager.hasCredentials()
+            ? 'Stored credentials cannot be read (empty or corrupted file, or changed master key). Use the setup_credentials tool to configure them again.'
+            : 'No credentials available. Please provide email and password.'
+        );
       }
 
       // Try to restore session from stored tokens first

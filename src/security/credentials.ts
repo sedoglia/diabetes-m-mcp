@@ -8,7 +8,7 @@
  * All data is encrypted with AES-256-GCM using the master key from keyring.
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   CREDENTIALS_FILE_NAME,
@@ -18,6 +18,7 @@ import {
   type StoredTokens,
   type EncryptedData
 } from '../types/security.js';
+import { writeFileAtomic } from './atomic-write.js';
 import { encryptionService } from './encryption.js';
 import { keyringManager } from './keyring.js';
 
@@ -65,11 +66,7 @@ class CredentialsManager {
       updatedAt: now
     };
 
-    writeFileSync(
-      CREDENTIALS_PATH,
-      JSON.stringify(storedCredentials, null, 2),
-      { mode: 0o600 }
-    );
+    await writeFileAtomic(CREDENTIALS_PATH, JSON.stringify(storedCredentials, null, 2));
   }
 
   /**
@@ -96,7 +93,8 @@ class CredentialsManager {
   }
 
   /**
-   * Checks if credentials are stored
+   * Checks if a credentials file exists (it may still be unreadable:
+   * getCredentials() returns null in that case)
    */
   hasCredentials(): boolean {
     return existsSync(CREDENTIALS_PATH);
@@ -131,11 +129,7 @@ class CredentialsManager {
       createdAt: now
     };
 
-    writeFileSync(
-      TOKENS_PATH,
-      JSON.stringify(storedTokens, null, 2),
-      { mode: 0o600 }
-    );
+    await writeFileAtomic(TOKENS_PATH, JSON.stringify(storedTokens, null, 2));
   }
 
   /**
