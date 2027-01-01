@@ -73,16 +73,20 @@ npm run build
 
 ## What's New in ${tag}
 
-Security and supply-chain release: no changes to tools or parameters.
+Reliability and security release: fixes stored credentials being lost. No new tools or parameters.
+
+### Fixed
+- The credentials file could end up empty (0 bytes), making every data tool fail. The server rewrote it on every start, so an interruption such as a PC shutdown could wipe it. The server no longer rewrites credentials on start, and credentials and session tokens are now replaced atomically.
+- \`check_credentials\` no longer answers "configured" when the stored file is empty, corrupted or cannot be decrypted: it says so and asks to run the setup again. The result has a new \`storageInfo.credentialsReadable\` field, and the other tools report the same cause.
+
+**If your data tools already fail with "No credentials available"**, this update cannot recover the lost credentials: configure them again with \`setup_credentials\` (or \`npm run setup-encryption\` from a clone).
 
 ### Security
-- Runtime dependencies updated to clear published advisories: \`@modelcontextprotocol/sdk\` 1.32.1, \`zod\` 4.6.7 (GHSA-mrhx-c7xc-m3w5), \`hono\` 4.13.18, \`@hono/node-server\` 2.1.8, \`body-parser\` 2.4.0, \`fast-uri\` 4.2.3, \`ip-address\` 10.7.4, \`qs\` 6.17.0.
+- Runtime dependencies updated to clear published advisories: \`cross-spawn\` 7.1.2 (critical, command injection on Windows), \`hono\` 4.13.28, \`semver\` 7.8.6.
 - \`npm audit\` is clean for both runtime and development dependencies.
 
-### Supply chain
-- Each release now ships a CycloneDX 1.6 SBOM (\`.cdx.json\`) describing exactly the packages in the bundle.
-- The \`.mcpb\` bundle contains only runtime dependencies, installed from the lockfile (~6 MB instead of ~20 MB).
-- Dependency security fixes are now automated (Dependabot auto-merge and a daily \`npm audit fix\` job).
+### Maintenance
+- The Dependabot auto-merge workflow starts again after GitHub started blocking \`pull_request_target\` by default on public repositories.
 
 ## SHA256 Checksums
 \`\`\`
