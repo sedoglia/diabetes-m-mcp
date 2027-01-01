@@ -73,20 +73,18 @@ npm run build
 
 ## What's New in ${tag}
 
-Reliability and security release: fixes stored credentials being lost. No new tools or parameters.
+Correctness release: fixes wrong figures in the glucose, insulin and health report analyses. Updating is recommended. Logbook data, averages and total daily doses were not affected. No new tools or parameters.
 
 ### Fixed
-- The credentials file could end up empty (0 bytes), making every data tool fail. The server rewrote it on every start, so an interruption such as a PC shutdown could wipe it. The server no longer rewrites credentials on start, and credentials and session tokens are now replaced atomically.
-- \`check_credentials\` no longer answers "configured" when the stored file is empty, corrupted or cannot be decrypted: it says so and asks to run the setup again. The result has a new \`storageInfo.credentialsReadable\` field, and the other tools report the same cause.
+- **Hypo/hyperglycemia risk levels, warnings and the low-glucose text** compared the number of readings with percentage thresholds. With many readings the risk was overstated, with few it was understated. They now use the share of readings.
+- **Bolus/basal ratio** counted correction boluses twice, so both percentages came out too low.
+- **Report trend** was inverted: an estimated HbA1c better than 7% was shown as "worsening". The trend now compares time in range with a longer period (7 vs 30 days, 30 vs 90) and is "not available" for today and 90 days.
+- Estimated HbA1c is no longer described as "prediabetes" or "normal range", which do not apply to diagnosed diabetes.
 
-**If your data tools already fail with "No credentials available"**, this update cannot recover the lost credentials: configure them again with \`setup_credentials\` (or \`npm run setup-encryption\` from a clone).
+### Changed
+- The health report's hypoglycemia warning now considers all readings below 70 mg/dL (limit 4%), as the glucose statistics already did, instead of only those below 54 mg/dL. **It can appear more often than before.**
 
-### Security
-- Runtime dependencies updated to clear published advisories: \`cross-spawn\` 7.1.2 (critical, command injection on Windows), \`hono\` 4.13.28, \`semver\` 7.8.6.
-- \`npm audit\` is clean for both runtime and development dependencies.
-
-### Maintenance
-- The Dependabot auto-merge workflow starts again after GitHub started blocking \`pull_request_target\` by default on public repositories.
+These analyses are informational and do not replace medical advice: talk to your diabetes care team before changing your treatment.
 
 ## SHA256 Checksums
 \`\`\`
