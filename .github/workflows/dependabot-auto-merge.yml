@@ -1,6 +1,9 @@
 name: Dependabot auto-merge
 
-on: pull_request_target
+# Not pull_request_target: GitHub blocks it by default on public repositories and
+# every run ends in startup_failure. Dependabot branches live in this repo, so the
+# permissions below raise the read-only token those runs start with.
+on: pull_request
 
 permissions:
   contents: write
@@ -12,8 +15,8 @@ jobs:
     if: github.actor == 'dependabot[bot]'
     steps:
       # Reads PR metadata through the API only. Nothing from the PR branch is
-      # checked out or executed here: pull_request_target runs with a write
-      # token against the base repo, so running PR code would be exploitable.
+      # checked out or executed here: the job has a write token, so running PR
+      # code would be exploitable.
       - name: Fetch Dependabot metadata
         id: meta
         uses: dependabot/fetch-metadata@v2
