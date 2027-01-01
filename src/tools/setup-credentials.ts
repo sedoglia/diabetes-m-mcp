@@ -143,6 +143,7 @@ export interface CheckCredentialsResult {
   authenticated: boolean;
   storageInfo: {
     hasCredentials: boolean;
+    credentialsReadable: boolean;
     hasTokens: boolean;
     configDir: string;
     keyringAvailable: boolean;
@@ -158,18 +159,24 @@ export async function executeCheckCredentials(
 ): Promise<CheckCredentialsResult> {
   const storageInfo = credentialsManager.getStorageInfo();
   const keyringAvailable = await keyringManager.isKeytarAvailable();
+  // An empty, corrupted or undecryptable file does not count as configured
+  const credentialsReadable =
+    storageInfo.hasCredentials && (await credentialsManager.getCredentials()) !== null;
 
   const result: CheckCredentialsResult = {
-    configured: storageInfo.hasCredentials,
+    configured: credentialsReadable,
     authenticated: diabetesMClient.isAuthenticated(),
     storageInfo: {
       ...storageInfo,
+      credentialsReadable,
       keyringAvailable
     },
     message: ''
   };
 
-  if (!result.configured) {
+  if (storageInfo.hasCredentials && !credentialsReadable) {
+    result.message = 'A credentials file exists but cannot be read (empty or corrupted file, or changed master key). Use the setup_credentials tool to configure your Diabetes:M login again.';
+  } else if (!result.configured) {
     result.message = 'No credentials configured. Use the setup_credentials tool to configure your Diabetes:M login.';
   } else if (!result.authenticated) {
     result.message = 'Credentials are configured but not currently authenticated. The next API call will attempt to authenticate.';

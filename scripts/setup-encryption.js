@@ -11,7 +11,7 @@
 
 import { createInterface } from 'node:readline';
 import { stdin, stdout, stderr } from 'node:process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, createHash, pbkdf2Sync } from 'node:crypto';
@@ -292,7 +292,10 @@ async function main() {
     updatedAt: now
   };
 
-  writeFileSync(CREDENTIALS_PATH, JSON.stringify(storedCredentials, null, 2), { mode: 0o600 });
+  // Write aside and rename, so an interruption cannot leave the file empty
+  const tempPath = `${CREDENTIALS_PATH}.${process.pid}.tmp`;
+  writeFileSync(tempPath, JSON.stringify(storedCredentials, null, 2), { mode: 0o600, flush: true });
+  renameSync(tempPath, CREDENTIALS_PATH);
 
   // Clear sensitive data from memory
   masterKey.fill(0);
