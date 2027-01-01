@@ -579,7 +579,7 @@ class DiabetesMClient {
     // Raw API response format (same endpoint as glucose stats)
     interface RawStatisticsResponse {
       m_insulinAvgs: number[];      // Average daily total insulin
-      m_bolusAvgs: number[];        // Average daily bolus
+      m_bolusAvgs: number[];        // Average daily bolus, corrections included
       m_basalAvgs: number[];        // Average daily basal
       m_bolusCorrAvgs: number[];    // Average daily correction bolus
       m_carbAvgs: number[];         // Average daily carbs
@@ -624,8 +624,8 @@ class DiabetesMClient {
       // Calculate totals for period
       const totalBolus = Math.round(avgBolus * daysInPeriod);
       const totalBasal = Math.round(avgBasal * daysInPeriod);
-      const totalCorrection = Math.round(avgCorrection * daysInPeriod);
-      const totalInsulin = totalBolus + totalBasal + totalCorrection;
+      // m_bolusAvgs already includes corrections (bolus + basal = m_insulinAvgs)
+      const totalInsulin = totalBolus + totalBasal;
       const totalCarbs = Math.round(avgCarbs * daysInPeriod);
 
       // Calculate percentages

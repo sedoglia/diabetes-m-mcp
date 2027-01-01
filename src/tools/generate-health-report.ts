@@ -16,7 +16,8 @@ import { randomBytes } from 'node:crypto';
 import { diabetesMClient } from '../api/client.js';
 import { auditLogger } from '../security/audit.js';
 import { GenerateHealthReportInputSchema } from '../types/tools.js';
-import type { HealthReport, GlucoseStatistics, InsulinAnalysis } from '../types/api.js';
+import type { GlucoseDistribution, GlucoseStatistics, InsulinAnalysis } from '../types/api.js';
+import { MAX_BELOW_RANGE_PERCENT, toDistributionPercentages } from './glucose-distribution.js';
 
 export const generateHealthReportToolDefinition = {
   name: 'generate_health_report',
@@ -87,33 +88,43 @@ function generateDownloadToken(): string {
   return randomBytes(32).toString('hex');
 }
 
-/**
- * Determines trend direction
- */
-function determineTrend(current: number, target: number): string {
-  const diff = ((current - target) / target) * 100;
+/** Longer period each report period is compared with to get the trend */
+const TREND_BASELINE: Record<string, string> = { '7': '30', '30': '90' };
 
-  if (Math.abs(diff) < 5) return 'stable';
-  if (diff > 0) return 'improving';
-  return 'worsening';
+/**
+ * Determines trend direction from the time in range of the period and that of a
+ * longer one. A change of less than 5 percentage points counts as stable.
+ */
+async function determineTrend(stats: GlucoseStatistics, period: string): Promise<string> {
+  const baselinePeriod = TREND_BASELINE[period];
+  if (!baselinePeriod || stats.readingsCount === 0) return 'not available';
+
+  const response = await diabetesMClient.getGlucoseStatistics(baselinePeriod);
+  if (!response.success || !response.data || response.data.readingsCount === 0) {
+    return 'not available';
+  }
+
+  const diff = stats.timeInRange - response.data.timeInRange;
+  const direction = Math.abs(diff) < 5 ? 'stable' : diff > 0 ? 'improving' : 'worsening';
+  return `${direction} (time in range vs last ${baselinePeriod} days)`;
 }
 
 /**
- * Assesses hypoglycemia risk
+ * Assesses hypoglycemia risk from percentages of readings
  */
-function assessHypoglycemiaRisk(distribution: { hypo: number; low: number }): string {
+function assessHypoglycemiaRisk(distribution: GlucoseDistribution): string {
   const totalLow = distribution.hypo + distribution.low;
 
   if (totalLow > 10) return 'HIGH - Frequent hypoglycemia detected';
-  if (totalLow > 4) return 'MODERATE - Occasional hypoglycemia';
+  if (totalLow > MAX_BELOW_RANGE_PERCENT) return 'MODERATE - Occasional hypoglycemia';
   if (totalLow > 1) return 'LOW - Rare hypoglycemia';
   return 'MINIMAL';
 }
 
 /**
- * Assesses hyperglycemia risk
+ * Assesses hyperglycemia risk from percentages of readings
  */
-function assessHyperglycemiaRisk(distribution: { high: number; hyper: number }): string {
+function assessHyperglycemiaRisk(distribution: GlucoseDistribution): string {
   const totalHigh = distribution.high + distribution.hyper;
 
   if (totalHigh > 50) return 'HIGH - Significant hyperglycemia';
@@ -130,6 +141,7 @@ function generateWarnings(
   insulinData: InsulinAnalysis
 ): string[] {
   const warnings: string[] = [];
+  const percentages = toDistributionPercentages(glucoseStats.distribution);
 
   // Glucose-related warnings
   if (glucoseStats.estimatedHbA1c >= 9.0) {
@@ -138,7 +150,7 @@ function generateWarnings(
     warnings.push('WARNING: Estimated HbA1c is above target (>=8%). Treatment adjustment may be needed.');
   }
 
-  if (glucoseStats.distribution.hypo > 4) {
+  if (percentages.hypo + percentages.low > MAX_BELOW_RANGE_PERCENT) {
     warnings.push('WARNING: Hypoglycemia frequency exceeds safe limits. Review insulin dosing.');
   }
 
@@ -171,6 +183,7 @@ function generateRecommendations(
   format: string
 ): string[] {
   const recommendations: string[] = [];
+  const percentages = toDistributionPercentages(glucoseStats.distribution);
 
   // Basic recommendations for all formats
   if (glucoseStats.timeInRange < 70) {
@@ -183,12 +196,12 @@ function generateRecommendations(
 
   // Detailed recommendations
   if (format === 'detailed' || format === 'trends') {
-    if (glucoseStats.distribution.hypo > 2) {
+    if (percentages.hypo + percentages.low > MAX_BELOW_RANGE_PERCENT) {
       recommendations.push('Review nighttime glucose patterns to identify causes of hypoglycemia.');
       recommendations.push('Consider continuous glucose monitoring if not already in use.');
     }
 
-    if (glucoseStats.distribution.hyper > 30) {
+    if (percentages.hyper > 30) {
       recommendations.push('Evaluate insulin-to-carb ratios for accuracy.');
       recommendations.push('Consider timing of bolus insulin relative to meals.');
     }
@@ -246,6 +259,8 @@ export async function executeGenerateHealthReport(
 
   const warnings = generateWarnings(glucoseStats, insulinData);
   const recommendations = generateRecommendations(glucoseStats, insulinData, format);
+  const percentages = toDistributionPercentages(glucoseStats.distribution);
+  const trend = await determineTrend(glucoseStats, period);
 
   const result: GenerateHealthReportResult = {
     reportId: `RPT-${now.getTime()}`,
@@ -262,10 +277,10 @@ export async function executeGenerateHealthReport(
         averageGlucose: glucoseStats.average,
         estimatedHbA1c: glucoseStats.estimatedHbA1c,
         timeInRange: glucoseStats.timeInRange,
-        hypoglycemiaRisk: assessHypoglycemiaRisk(glucoseStats.distribution),
-        hyperglycemiaRisk: assessHyperglycemiaRisk(glucoseStats.distribution),
+        hypoglycemiaRisk: assessHypoglycemiaRisk(percentages),
+        hyperglycemiaRisk: assessHyperglycemiaRisk(percentages),
         variability: glucoseStats.coefficientOfVariation <= 36 ? 'Stable' : 'High',
-        trend: determineTrend(glucoseStats.estimatedHbA1c, 7.0)
+        trend
       },
       insulinAnalysis: {
         totalDailyDose: insulinData.averageDailyDose,

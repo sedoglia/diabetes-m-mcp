@@ -71,6 +71,7 @@ export interface SimplifiedLogbookResult {
   dailyData: DailySummary[];
 }
 
+/** Share or number of readings per range; GlucoseStatistics holds numbers */
 export interface GlucoseDistribution {
   hypo: number;      // < 54 mg/dL
   low: number;       // 54-69 mg/dL
@@ -93,9 +94,9 @@ export interface GlucoseStatistics {
 }
 
 export interface InsulinTotals {
-  bolus: number;
+  bolus: number;       // Includes correction
   basal: number;
-  correction: number;
+  correction: number;  // Part of bolus, not in addition to it
   total: number;
 }
 
